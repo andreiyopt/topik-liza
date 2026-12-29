@@ -1,7 +1,7 @@
 /* TOPIK Journey: cache public static assets only; never cache Supabase/auth requests. */
 'use strict';
 const CACHE_PREFIX = 'topik-liza-pwa-';
-const CACHE = CACHE_PREFIX + 'v2';
+const CACHE = CACHE_PREFIX + 'v3';
 const ROOT = new URL(self.registration.scope);
 const url = path => new URL(path, ROOT).href;
 const CORE = [
@@ -11,6 +11,7 @@ const CORE = [
   "vocab-data.js",
   "vocab.js",
   "planning.js",
+  "study-plus.js",
   "config.js",
   "assets/photos.js",
   "manifest.webmanifest",

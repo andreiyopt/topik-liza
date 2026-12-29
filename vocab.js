@@ -37,7 +37,7 @@ function wordScopeRows(scope,lo=1,hi=34){
 function wordOptions(pairs,current){return pairs.map(([v,t])=>'<option value="'+E(v)+'" '+(v===current?'selected':'')+'>'+E(t)+'</option>').join('')}
 function wordStateButtons(w){
  const data=wordData(w);
- return '<div class="vocab-state" role="group" aria-label="Запоминание">'+WORD_STATES.map(([s,t,c])=>'<button type="button" class="word-state '+c+(data.status===s?' selected':'')+'" aria-pressed="'+(data.status===s)+'" data-action="vocab-status" data-id="'+w.id+'" data-state="'+s+'">'+t+'</button>').join('')+'</div>';
+ return '<div class="vocab-state" role="group" aria-label="Запоминание">'+WORD_STATES.map(([s,t,c])=>'<button type="button" class="word-state '+c+(data.status===s?' selected':'')+'" aria-pressed="'+(data.status===s)+'" data-action="vocab-status" data-id="'+w.id+'" data-state="'+s+'"><span class="word-state-icon" aria-hidden="true">'+({known:'✓',review:'↻',forgot:'−'}[s])+'</span><span>'+t+'</span></button>').join('')+'</div>';
 }
 function wordPractice(w,mode,revealed,isDaily=false){
  const flip=mode==='ru',answer=flip?w.ko:wordTranslation(w),prompt=flip?wordTranslation(w):w.ko,show=mode==='both'||revealed;
@@ -57,14 +57,14 @@ function wordCard(w,prepare){
  (!prepare&&d.translation&&wordRevealed.has(w.id)?'<div class="small muted">Эталон: '+E(w.ru)+'</div>':'')+
  wordStateButtons(w)+'</article>';
 }
-function vocabPage(){
+function vocabPage(){return title('Слова','Учебный словарь 1급 и 2급 · '+WORDS.length+' позиций')+studyTabsHTML()+(studyTab==='quiz'?quizHTML():studyTab==='stats'?wordStatsHTML():vocabDictionaryHTML())}
+function vocabDictionaryHTML(){
  const lo=db.prefs.vocabFrom||1,hi=db.prefs.vocabTo||34,scopeRows=wordScopeRows(wordScope,lo,hi);
  const query=wordQuery.trim().toLowerCase();
  const all=scopeRows.filter(w=>(!wordGroup||wordGroup===w.level+'|'+w.group)&&(!query||w.ko.toLowerCase().includes(query)||w.ru.toLowerCase().includes(query)||wordTranslation(w).toLowerCase().includes(query))&&(!wordFilter||(wordFilter==='unmarked'?!wordData(w).status:wordData(w).status===wordFilter)));
  const size=24,max=Math.max(1,Math.ceil(all.length/size));wordPage=clamp(wordPage,0,max-1);
  const known=scopeRows.filter(w=>wordData(w).status==='known').length,review=scopeRows.filter(w=>wordData(w).status==='review').length,forgot=scopeRows.filter(w=>wordData(w).status==='forgot').length;
- return title('Слова','Учебный словарь 1급 и 2급 · '+WORDS.length+' позиций')+
- '<section class="card vocab-next"><h2>Подготовка к следующей главе</h2>'+prepSummary()+(vocabSyncWarning?'<div class="notice pink">Новые словарные отметки сохранены на этом устройстве. Для общего доступа нужно обновить SQL в Supabase.</div>':'')+'</section>'+
+ return '<section class="card vocab-next"><h2>Подготовка к следующей главе</h2>'+prepSummary()+(vocabSyncWarning?'<div class="notice pink">Новые словарные отметки сохранены на этом устройстве. Для общего доступа нужно обновить SQL в Supabase.</div>':'')+'</section>'+
  '<section class="card"><div class="vocab-filters"><label>Набор слов<select id="wordScope">'+wordOptions(WORD_SCOPES,wordScope)+'</select></label>'+
  (wordScope!=='prepare'?'<label>Режим<select id="wordMode">'+wordOptions(WORD_MODES,wordMode)+'</select></label>':'')+
  '<label>Раздел<select id="wordGroup">'+wordOptions([['','Все подразделы'],...WORD_GROUPS.filter(g=>scopeRows.some(w=>w.level+'|'+w.group===g)).map(g=>[g,g.replace('|','급 · ')])],wordGroup)+'</select></label>'+
@@ -78,12 +78,12 @@ function vocabPage(){
  '</section><p class="small muted">Переводы — учебные подсказки, составленные для этих списков. В исходных файлах были пропуски; не добавленные подразделы появятся после загрузки новых слов.</p>';
 }
 function dailyRows(){return wordScopeRows(db.prefs.dailyScope||'learned',db.prefs.dailyFrom||1,db.prefs.dailyTo||34)}
-function chooseDaily(){const a=dailyRows();let available=a.filter(w=>w.id!==dailyWordId);if(!available.length)available=a;dailyWordId=available.length?available[Math.floor(Math.random()*available.length)].id:'';dailyRevealed=false;}
+function chooseDaily(){const a=dailyRows();let available=a.filter(w=>w.id!==dailyWordId);if(!available.length)available=a;dailyWordId=(db.prefs.dailyOrder==='random'?available[Math.floor(Math.random()*available.length)]:smartWordPick(a,dailyWordId))?.id||'';dailyRevealed=false;}
 function dailyWordHTML(){
  const rows=dailyRows();if(!rows.some(w=>w.id===dailyWordId))chooseDaily();
  const w=WORD_MAP.get(dailyWordId),scope=db.prefs.dailyScope||'learned',mode=db.prefs.dailyMode||'ko';
  return '<div class="daily-controls"><label>Набор<select id="dailyScope">'+wordOptions(WORD_SCOPES.filter(([s])=>s!=='prepare'),scope)+'</select></label><label>Режим<select id="dailyMode">'+wordOptions(WORD_MODES,mode)+'</select></label></div>'+
- (scope==='range'?wordRangeSelect('daily',db.prefs.dailyFrom||1,db.prefs.dailyTo||34):'')+
+ (scope==='range'?wordRangeSelect('daily',db.prefs.dailyFrom||1,db.prefs.dailyTo||34):'')+'<label class="daily-order">Подбор<select id="dailyOrder">'+wordOptions([['smart','Умное повторение'],['random','Случайный']],db.prefs.dailyOrder||'smart')+'</select></label>'+
  (w?'<div class="daily-word"><div class="word-meta">'+w.level+'급 · '+E(w.group)+' · '+E(w.pos)+'</div>'+wordPractice(w,mode,dailyRevealed,true)+wordStateButtons(w)+'</div>':empty('В выбранном диапазоне нет пройденных слов.'))+
  '<div class="row-actions">'+btn('Следующее слово →','daily-next','main compact')+link('Словарь','vocab','light compact')+'</div>';
 }
@@ -96,8 +96,8 @@ function wordAction(a,id,b){
  case 'daily-reveal':dailyRevealed=true;render();return true;
  case 'daily-next':chooseDaily();render();return true;
  case 'vocab-page':wordPage=Number(b.dataset.i);wordRevealed.clear();render();return true;
- case 'vocab-status':if(w){let d=wordData(w),status=b.dataset.state;if(WORD_STATES.some(([s])=>s===status)){set('vocab:'+id,{...d,status:d.status===status?'':status});render()}}return true;
- case 'vocab-unknown':if(w){set('vocab:'+id,{...wordData(w),checked:true,status:'forgot'});render()}return true;
+ case 'vocab-status':if(w){let d=wordData(w),status=b.dataset.state;if(WORD_STATES.some(([s])=>s===status)){set('vocab:'+id,{...d,status:d.status===status?'':status});recordWordPractice(id,d.status===status?'':status);render()}}return true;
+ case 'vocab-unknown':if(w){set('vocab:'+id,{...wordData(w),checked:true,status:'forgot'});recordWordPractice(id);render()}return true;
  case 'vocab-choice':if(w){let d=wordData(w);if(b.dataset.choice==='mine'&&!d.draft)return true;set('vocab:'+id,{...d,translation:b.dataset.choice==='mine'?d.draft:''});render();toast('Перевод сохранён')}return true;
  default:return false;
  }
@@ -120,5 +120,5 @@ function wordSubmit(e){
  const id=e.target.dataset.wordForm;if(!id)return false;
  e.preventDefault();const w=WORD_MAP.get(id);if(!w)return true;
  const draft=String(new FormData(e.target).get('translation')||'').trim();if(!draft){toast('Сначала напиши перевод или нажми «Не знаю».');return true}
- const d=wordData(w);set('vocab:'+id,{...d,draft,checked:true});render();return true;
+ const d=wordData(w);set('vocab:'+id,{...d,draft,checked:true});recordWordPractice(id);render();return true;
 }
