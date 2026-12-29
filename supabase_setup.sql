@@ -36,7 +36,7 @@ returns jsonb language plpgsql security definer set search_path = public, pg_tem
 declare r public.planner_records%rowtype; success boolean := false;
 begin
   if not public.planner_is_member() then raise exception 'Permission denied' using errcode='42501'; end if;
-  if p_id is null or p_id !~ '^(lesson|unit|task|note|error|score|official|schedule|letter|reward):[A-Za-z0-9_-]{1,80}$'
+  if p_id is null or p_id !~ '^(lesson|unit|task|note|error|score|official|schedule|letter|reward|vocab):[A-Za-z0-9_-]{1,80}$'
     or p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text)>50000 or p_expected is null or p_expected<0
   then raise exception 'Invalid record'; end if;
   if p_expected=0 then
@@ -58,3 +58,4 @@ commit;
 -- Проверка списка участников (запускается администратором проекта):
 -- select email from public.planner_members;
 -- Удаление ошибочного адреса: delete from public.planner_members where email='wrong@example.com';
+

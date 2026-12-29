@@ -1,13 +1,16 @@
 /* TOPIK Journey: cache public static assets only; never cache Supabase/auth requests. */
 'use strict';
 const CACHE_PREFIX = 'topik-liza-pwa-';
-const CACHE = CACHE_PREFIX + 'v1';
+const CACHE = CACHE_PREFIX + 'v2';
 const ROOT = new URL(self.registration.scope);
 const url = path => new URL(path, ROOT).href;
 const CORE = [
   "index.html",
   "style.css",
   "app.js",
+  "vocab-data.js",
+  "vocab.js",
+  "planning.js",
   "config.js",
   "assets/photos.js",
   "manifest.webmanifest",
@@ -106,3 +109,4 @@ self.addEventListener('fetch', event => {
     event.respondWith(cacheFirst(request, target.origin + path));
   }
 });
+
